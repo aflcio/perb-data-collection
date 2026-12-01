@@ -30,8 +30,10 @@ def test_parse_listing_items_from_fixture() -> None:
     assert rows_by_key["MD_PERB:418"]["document_description"] == (
         "Certification Of Representative"
     )
-    assert rows_by_key["MD_PERB:500"]["employer_name"] == "State of Maryland"
-    assert rows_by_key["MD_PERB:500"]["union_name"] == (
+    assert "MD_PERB:500" not in rows_by_key
+    assert rows_by_key["MD_PERB:502"]["case_number"] == "PERB EL 2026-01"
+    assert rows_by_key["MD_PERB:502"]["employer_name"] == "State of Maryland"
+    assert rows_by_key["MD_PERB:502"]["union_name"] == (
         "Maryland Professional Employees Council"
     )
 
@@ -44,6 +46,17 @@ def test_parse_listing_items_accepts_single_class_markup() -> None:
     single = html.replace(multi, 'class="maryland-listing-item__container"')
     assert len(_parse_listing_items(single, scraped_at="x")) == 37
     assert len(_parse_listing_items(html, scraped_at="x")) == 37
+
+
+def test_parse_listing_items_accepts_class_as_first_attribute() -> None:
+    """Before 2026-12-01 no data-component-id attribute came ahead of class."""
+    html = (Path(__file__).parent / "fixtures" / "md_perb_election_certs_page.html").read_text()
+    component = '<article data-component-id="maryland:listing_page_item" class='
+    assert html.count(component) == 37
+    rows = _parse_listing_items(html, scraped_at="x")
+    assert len(rows) == 37
+    assert all("/media/" in row["pdf_url"] for row in rows)
+    assert _parse_listing_items(html.replace(component, "<article class="), scraped_at="x") == rows
 
 
 def test_scrape_election_certifications_uses_fixture() -> None:
