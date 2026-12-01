@@ -37,3 +37,11 @@ On 2026-09-29 against the 4,881 loaded rows: employer empty 602 to 431, both
 columns empty 334 to 190, a union in the employer column 5 to 0, two unions
 joined into one value 171 to 0, and union empty 865 to 965 (the two-union
 rows).
+
+## Access
+
+The host sits behind Cloudflare. On 2026-12-01 it answered the query API with a managed
+challenge (`HTTP 403`, `cf-mitigated: challenge`, a "Just a moment..." page) to requests from the
+production worker's network, with this collector's user agent and with a browser's alike, while
+the same two requests from another network returned JSON. The challenge is on the caller's
+address, not its headers, so the collector does not change its headers to answer it.

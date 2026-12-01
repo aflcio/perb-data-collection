@@ -142,10 +142,10 @@ _DOCUMENT_PARTIES: dict[str, tuple[str, str]] = {
         "Alcohol, Tobacco and Cannabis Commission",
         "State Law Enforcement Officers Labor Alliance",
     ),
-    # Title only: the board uploaded a saved Acrobat viewer page, not the PDF, as
-    # media 500 ("PERB EL 2026-01, MPEC & State of Maryland").  MPEC is expanded as
-    # the board's own media 274 certification names it.
-    "500": ("State of Maryland", "Maryland Professional Employees Council"),
+    # PERB EL 2026-01.  The board first published it as media 500, a saved Acrobat
+    # viewer page rather than the PDF; by 2026-12-01 the listing linked media 502,
+    # the certification itself, which names these parties.
+    "502": ("State of Maryland", "Maryland Professional Employees Council"),
 }
 
 # Maryland publishes these entries twice under different media IDs and titles,
@@ -176,9 +176,12 @@ def _parse_employer_union(title: str) -> tuple[str, str]:
 def _parse_listing_items(html: str, *, scraped_at: str) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     for article in re.findall(
-        # The class list is open-ended: by 2026-09-30 the board had appended a second,
+        # Match the article on its container class wherever the attribute sits.  The
+        # class list is open-ended: by 2026-09-30 the board had appended a second,
         # empty modifier class ("maryland-listing-item__container maryland-listing-item__").
-        r'<article class="maryland-listing-item__container(?:\s[^"]*)?"[^>]*>(.*?)</article>',
+        # By 2026-12-01 a data-component-id attribute came before class.
+        r'<article\b[^>]*\bclass="maryland-listing-item__container(?:\s[^"]*)?"[^>]*>'
+        r"(.*?)</article>",
         html,
         flags=re.I | re.S,
     ):
@@ -197,7 +200,7 @@ def _parse_listing_items(html: str, *, scraped_at: str) -> list[dict[str, str]]:
         title = strip_html_text(title_match.group(1)) if title_match else ""
 
         href_match = re.search(
-            r'<a class="maryland-listing-item__title" href="([^"]+)"',
+            r'<a\b(?=[^>]*\bclass="maryland-listing-item__title")[^>]*\bhref="([^"]+)"',
             article,
             flags=re.I,
         )
