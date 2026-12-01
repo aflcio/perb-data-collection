@@ -42,7 +42,7 @@ Run any shipped collector: `perb-collect <slug> --out ./out` (see `perb-collect 
 | Pennsylvania | PLRB | collector_shipped | `pa-plrb-final-orders` | Year-indexed Final Orders PDFs. | [pa-plrb-final-orders.md](agencies/pa-plrb-final-orders.md) |
 | Minnesota | BMS | oneshot_only | `mn-bms-certifications` | Harvest JSONL ingest; live search CAPTCHA/WAF. | [mn-bms-representation.md](agencies/mn-bms-representation.md) |
 | Nebraska | CIR | collector_shipped | `ne-cir-reporter` | Reporter volume directories. | [ne-cir-reporter.md](agencies/ne-cir-reporter.md) |
-| Oregon | ERB | collector_shipped | `or-erb-contentdm-orders` | ContentDM Final Orders API. | [or-erb-contentdm-orders.md](agencies/or-erb-contentdm-orders.md) |
+| Oregon | ERB | collector_shipped | `or-erb-contentdm-orders` | ContentDM Final Orders API. Cloudflare challenged one caller's network on 2026-12-01. | [or-erb-contentdm-orders.md](agencies/or-erb-contentdm-orders.md) |
 | Kansas | PEERA | collector_shipped | `ks-peera-unit-rosters` | Prefer `labordecisions.dol.ks.gov`; www often Akamai (Playwright fallback). | [ks-peera-unit-rosters.md](agencies/ks-peera-unit-rosters.md) |
 | Alaska | ALRA | collector_shipped | `ak-alra-board-decisions` | Decision & Order PDF index. | [ak-alra-board-decisions.md](agencies/ak-alra-board-decisions.md) |
 | Connecticut | SBLR | blocked | — | Document Library BITS-blocked. Adjacent OPM OLR contracts only. | [ct-sblr-decisions.md](agencies/ct-sblr-decisions.md) |
@@ -55,7 +55,7 @@ Run any shipped collector: `perb-collect <slug> --out ./out` (see `perb-collect 
 | Vermont | VLRB | collector_shipped | `vt-vlrb-volume-decisions` | Volume ZIP indexes (PDF filenames). | [vt-vlrb-volume-decisions.md](agencies/vt-vlrb-volume-decisions.md) |
 | New Hampshire | PELRB | oneshot_only | `nh-pelrb-certifications` | Harvest TSV from Documents API; live curl often Akamai 403. | [nh-pelrb-decisions.md](agencies/nh-pelrb-decisions.md) |
 | Puerto Rico | JRT | not_started | — | Thin online election set; private-sector skew. | [pr-jrt-directory.md](agencies/pr-jrt-directory.md) |
-| Maryland | PERB | collector_shipped | `md-perb-election-certs` | Complete published listing (36 rows). | [md-perb-election-certs.md](agencies/md-perb-election-certs.md) |
+| Maryland | PERB | collector_shipped | `md-perb-election-certs` | Complete published listing (35 unique documents, 2026-12-01). | [md-perb-election-certs.md](agencies/md-perb-election-certs.md) |
 | New Mexico | PELRB | collector_shipped | `nm-pelrb-bargaining-units` | All-known bargaining units PDF. | [nm-pelrb-bargaining-units.md](agencies/nm-pelrb-bargaining-units.md) |
 | Indiana | IEERB | not_started | — | Education-only; guest WebDocs. | [in-ieerb-bargaining-units.md](agencies/in-ieerb-bargaining-units.md) |
 | Missouri | SBM | blocked | — | Quorum gap since 2024 (not a URL problem). | — |

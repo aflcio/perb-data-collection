@@ -16,7 +16,12 @@ For a new agency:
 - Agency-specific columns are welcome.
 - Prefer stdlib `urllib` (`perb_data_collection.http`). Use Playwright only when
   documented as required (`pip install '.[browser]'`).
-- Add fixture-based unit tests under `tests/`. Do not hit live network in CI.
+- Add fixture-based unit tests under `tests/`. Tests never touch the network.
+
+## Checks
+
+There is no hosted CI. `make check` (lock check, then the test suite) is the merge gate;
+`make hooks` runs it before every push from your clone.
 
 ## Code style
 

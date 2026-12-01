@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs `make check` (lock, then the test suite; a few seconds) before every push. There is no
+# hosted CI, so this and `make check` are the gate. Turn it on once per clone with `make hooks`;
+# skip one push with `git push --no-verify`.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+make check

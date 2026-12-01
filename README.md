@@ -22,6 +22,9 @@ playwright install chromium
 pip install -e '.[dev]'
 ```
 
+With [uv](https://docs.astral.sh/uv/), skip the installs: `uv run perb-collect --list` and
+`make check` (lock check, then the tests) work from a fresh clone.
+
 Some PDF-layout collectors also need [poppler](https://poppler.freedesktop.org/)
 `pdftotext` on your `PATH`.
 
