@@ -33,7 +33,7 @@ from typing import Any, Callable
 from urllib.parse import urlencode, urljoin, unquote
 
 from perb_data_collection.csv_io import write_wide_csv
-from perb_data_collection.dates import find_dates
+from perb_data_collection.dates import date_after, find_dates
 from perb_data_collection.http import BROWSER_HEADERS, fetch_bytes, fetch_document_bytes, strip_html_text
 from perb_data_collection.pdf_probe import PdfProbe, extract_text, ocr_pdf, probe_pdf_bytes
 
@@ -341,7 +341,20 @@ _ORDER_TITLE_RE = re.compile(
     re.M,
 )
 
-_CERTIFYING_TITLE_RE = re.compile(r"REVOK|AMEND|DISCLAIM|DECERTIF|DISMISS", re.I)
+_CERTIFYING_TITLE_RE = re.compile(r"REVO[KC]|AMEND|DISCLAIM|DECERTIF|DISMISS|PETITION", re.I)
+
+# Caption lines that name a party, not an order: "FRATERNAL ORDER OF POLICE,"
+# split over lines reads as "FRATERNAL ORDER OF" and "ORDER OF POLICE,". As a
+# heading it ended the certification's section before its date and became the
+# "latest order" (certs 83, 1340, 1464).
+_CAPTION_LINE_RE = re.compile(
+    r"FRATERNAL|\bORDER\s+OF\s+POLICE\b",
+    re.I,
+)
+
+
+def _is_certifying(title: str) -> bool:
+    return "CERTIFICATION" in title.upper() and not _CERTIFYING_TITLE_RE.search(title)
 
 
 def _clean_title(line: str) -> str:
@@ -368,13 +381,76 @@ _FILED_SERVED_RE = re.compile(
 )
 
 
+# The 1970s and 1980s certificates are sealed "ORDERED this 22 day of October,
+# 1975" and "ISSUED this 5th day of November, 1975": the order's own date,
+# where the first date in the body is the petition's (cert 117: August 18, 1975).
+_CERTIFICATE_PAGES = 3
+_HEADING_CONTINUATION_CHARS = 200
+_HEADING_CONTINUATION_RE = re.compile(r"(?:AND\s+)?REVOCATION\s+OF\s+CERTIFICATION\b", re.I)
+
+
+def _certificate_number_re(cert_no: str) -> str:
+    # OCR can split the digits: "Certification number 187 3 is issued".
+    return r"\s?".join(re.escape(digit) for digit in cert_no)
+
+
+def _issuing_order_role(body: str, cert_no: str) -> str:
+    """What a certify-and-revoke order does to this dossier's certificate.
+
+    "Certification number 1873 is issued to ... Certification number 1034,
+    previously issued to ..., is hereby revoked." In file 1873 the order issued
+    the certificate; in file 1034 it revoked it. Only the numbers tell them
+    apart. Returns "issues", "revokes" or "" when the number is not found.
+    """
+    if not cert_no or not cert_no.isdigit():
+        return ""
+    number = _certificate_number_re(cert_no)
+    flat = re.sub(r"\s+", " ", body)
+    label = r"Certification\s+(?:number|no\.?)\s+"
+    if re.search(label + number + r"\s+is\s+issued", flat, re.I):
+        return "issues"
+    if re.search(label + number + r"\b,?\s+previously\s+issued[^.]{0,240}?revoked", flat, re.I):
+        return "revokes"
+    return ""
+
+
+def _certify_and_revoke_orders(
+    sections: list[dict[str, Any]], cert_no: str
+) -> dict[int, str]:
+    """Section index -> role, for both halves of each certify-and-revoke heading.
+
+    "VERIFICATION OF ELECTION RESULTS; CERTIFICATION OF EXCLUSIVE COLLECTIVE
+    BARGAINING REPRESENTATIVE AND / REVOCATION OF CERTIFICATION" is one order
+    whose heading wraps, so it splits into two sections.
+    """
+    roles: dict[int, str] = {}
+    for index in range(len(sections) - 1):
+        head, tail = sections[index], sections[index + 1]
+        if (
+            _is_certifying(str(head["title"]))
+            and len(str(head["body"])) < _HEADING_CONTINUATION_CHARS
+            and _HEADING_CONTINUATION_RE.match(str(tail["title"]))
+        ):
+            role = _issuing_order_role(str(head["body"]) + str(tail["body"]), cert_no)
+            roles[index] = roles[index + 1] = role
+    return roles
+_FIRST_DATE_PAGES = 2
+_ISSUED_ANCHORS = (r"\bISSUED\s+this\b", r"\bORDERED\s+this\b", r"\bDONE\s+AND\s+ORDERED\b")
+
+
 def _certification_date(body: str) -> tuple[date | None, str]:
     filed = _FILED_SERVED_RE.search(body)
     if filed:
         hits = _parse_dates(filed.group("tail"))
         if hits:
             return hits[0], "filed_and_served"
-    hits = _parse_dates(body)
+    issued = date_after(body, _ISSUED_ANCHORS, window=80)
+    if issued:
+        return date.fromisoformat(issued.iso), "issued_line"
+    # An unheaded page later in the file (cert 990: a 2025 records memo after
+    # the 1992 certificate) is not part of the order: look no further than the
+    # order's first pages for its first date.
+    hits = _parse_dates("\f".join(body.split("\f")[:_FIRST_DATE_PAGES]))
     if hits:
         return hits[0], "first_date_in_order"
     return None, ""
@@ -387,7 +463,9 @@ def find_order_sections(text: str) -> list[dict[str, Any]]:
     date printed near the heading (in the heading's own section), or ``None``.
     """
     matches = [
-        m for m in _ORDER_TITLE_RE.finditer(text) if len(_clean_title(m.group(0))) >= 5
+        m
+        for m in _ORDER_TITLE_RE.finditer(text)
+        if len(_clean_title(m.group(0))) >= 5 and not _CAPTION_LINE_RE.search(m.group(0))
     ]
     sections: list[dict[str, Any]] = []
     for index, match in enumerate(matches):
@@ -412,10 +490,12 @@ def _revocation_signal(text: str) -> str:
     return ""
 
 
-def classify_dossier_text(text: str) -> dict[str, str]:
+def classify_dossier_text(text: str, cert_no: str = "") -> dict[str, str]:
     """Read one dossier's text layer into the five status columns.
 
     Empty text is ``unknown``: nothing was read, so nothing is claimed.
+    ``cert_no`` tells a certify-and-revoke order that issued this certificate
+    from one that revoked it.
     """
     blank = {
         "certification_status": STATUS_UNKNOWN,
@@ -429,6 +509,13 @@ def classify_dossier_text(text: str) -> dict[str, str]:
         return blank
 
     sections = find_order_sections(text)
+    paired = _certify_and_revoke_orders(sections, cert_no)
+    # The order that issued this certificate revokes another one; its wording
+    # says nothing about this certificate's standing (cert 1377).
+    issued_here = {index for index, role in paired.items() if role == "issues"}
+    signal_text = text
+    for index in sorted(issued_here, reverse=True):
+        signal_text = signal_text.replace(str(sections[index]["body"]), "\n", 1)
 
     if sections:
         last = sections[-1]
@@ -437,18 +524,44 @@ def classify_dossier_text(text: str) -> dict[str, str]:
         # The last order decides. Fall back to the whole document only when the
         # closing order says nothing either way, so a revocation recorded in an
         # unheaded addendum is not lost.
-        signal = _revocation_signal(str(last["body"])) or _revocation_signal(text)
+        last_signal = "" if len(sections) - 1 in issued_here else _revocation_signal(str(last["body"]))
+        signal = last_signal or _revocation_signal(signal_text)
     else:
         latest_title = ""
         latest_date = None
         signal = _revocation_signal(text)
 
-    cert_dates = [
-        _certification_date(str(s["body"]))
-        for s in sections
-        if "CERTIFICATION" in str(s["title"]).upper()
-        and not _CERTIFYING_TITLE_RE.search(str(s["title"]))
-    ]
+    # A certificate's own section can be a heading and nothing else: the 1975
+    # certificates put "ORDER TO NEGOTIATE" right under it, and the seal comes
+    # after that. Read on through such orders, up to the next certifying,
+    # revoking or amending one.
+    cert_dates = []
+    for index, section in enumerate(sections):
+        if not _is_certifying(str(section["title"])):
+            continue
+        if index in paired and paired[index] != "issues":
+            # The order revoked this certificate (certs 579, 838), or the
+            # number could not be read: its date is not the certificate's.
+            continue
+        body = str(section["body"])
+        for later in sections[index + 1 :]:
+            title = str(later["title"])
+            # "VERIFICATION OF ELECTION RESULTS; CERTIFICATION OF EXCLUSIVE
+            # COLLECTIVE BARGAINING REPRESENTATIVE AND / REVOCATION OF
+            # CERTIFICATION" is one heading over several lines: the order that
+            # issues this certificate and revokes the incumbent's (certs 579,
+            # 838, 1173, 1646, 1823, 1873, 1925). Its tail is not a new order.
+            if paired.get(index) == "issues" and later is sections[index + 1]:
+                body += str(later["body"])
+                continue
+            if "CERTIFICATION" in title.upper() or _CERTIFYING_TITLE_RE.search(title):
+                break
+            # Only an order on the certificate's own pages (cert 53: a 2024
+            # election order further on must not lend its clerk's line).
+            if body.count("\f") >= _CERTIFICATE_PAGES - 1:
+                break
+            body += str(later["body"])
+        cert_dates.append(_certification_date(body))
     cert_dates = [(value, source) for value, source in cert_dates if value is not None]
     first_cert = min(cert_dates, key=lambda pair: pair[0]) if cert_dates else (None, "")
 
@@ -496,6 +609,33 @@ def _ocr_dossier_read(pdf_bytes: bytes, page_count: int, ocr: Any) -> tuple[str 
     return "\f".join(p for p in (head, tail) if p), False
 
 
+# A page with less text than this in a text-layer dossier is a scan.
+_SCANNED_PAGE_CHARS = 100
+
+
+def _ocr_scanned_pages(pdf_bytes: bytes, text: str, ocr: Any) -> str | None:
+    """OCR the scanned pages of a mixed dossier, in place, keeping page order.
+
+    Recent orders carry a text layer and the original certificate is often a
+    scan in the same file (cert 117: the 1975 certificate on pages 1 to 3, the
+    2024 revocation as text on 4 and 5). Measured 2026-12-07: 9 of 16 sampled
+    undated dossiers were mixed. Returns None when there is nothing to OCR or
+    OCR is unavailable. pdftotext separates pages with a form feed.
+    """
+    pages = text.split("\f")
+    if pages and not pages[-1].strip():
+        pages = pages[:-1]
+    scanned = [i for i, page in enumerate(pages) if len(page.strip()) < _SCANNED_PAGE_CHARS]
+    if not scanned or len(scanned) == len(pages) or len(scanned) > OCR_FULL_PAGES:
+        return None
+    for index in scanned:
+        read = ocr(pdf_bytes, first_page=index + 1, last_page=index + 1)
+        if read is None:
+            return None
+        pages[index] = read
+    return "\f".join(pages)
+
+
 def _ocr_dossier(pdf_bytes: bytes, page_count: int, ocr: Any) -> str | None:
     return _ocr_dossier_read(pdf_bytes, page_count, ocr)[0]
 
@@ -505,6 +645,7 @@ def dossier_columns(
     *,
     pdf_to_text: Any = None,
     ocr: Any = ocr_pdf,
+    cert_no: str = "",
 ) -> dict[str, str]:
     """Probe one dossier PDF and classify it into the landed columns.
 
@@ -570,20 +711,23 @@ def dossier_columns(
             if scanned.strip():
                 text = scanned
                 columns["dossier_text_method"] = "ocr"
+                # The probe saw a font, but the pages are scans.
+                columns["is_image_only"] = "true"
+        elif ocr is not None and not classify_dossier_text(text, cert_no)["certification_order_date"]:
+            merged = _ocr_scanned_pages(pdf_bytes, text, ocr)
+            if merged is not None:
+                text = merged
+                columns["dossier_text_method"] = "text_layer_and_ocr"
     if text.strip():
         columns["text_chars"] = str(len(text.strip()))
-    columns.update(classify_dossier_text(text))
+    columns.update(classify_dossier_text(text, cert_no))
     if not covers_whole and columns["certification_status"] == STATUS_IN_EFFECT:
         # No revocation in the pages read proves nothing about the pages not
         # read, so "in effect" would be a claim the read cannot support.
         columns["certification_status"] = STATUS_UNKNOWN
     if columns["certification_order_date"]:
         columns["pdf_fetch_status"] = FETCH_OK
-    elif any(
-        "CERTIFICATION" in str(section["title"]).upper()
-        and not _CERTIFYING_TITLE_RE.search(str(section["title"]))
-        for section in find_order_sections(text)
-    ):
+    elif any(_is_certifying(str(section["title"])) for section in find_order_sections(text)):
         columns["pdf_fetch_status"] = FETCH_DATE_NOT_MATCHED
     else:
         columns["pdf_fetch_status"] = FETCH_NO_CERT_SECTION
@@ -661,7 +805,9 @@ def read_dossiers(
             continue
 
         stats["pdfs_fetched"] += 1
-        columns = dossier_columns(data, pdf_to_text=pdf_to_text)
+        columns = dossier_columns(
+            data, pdf_to_text=pdf_to_text, cert_no=str(row.get("certification_number") or "")
+        )
         row.update(columns)
 
         if columns["is_image_only"] == "true":

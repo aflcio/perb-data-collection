@@ -485,3 +485,112 @@ def test_short_dossier_is_ocrd_whole() -> None:
 
     text, whole = fl._ocr_dossier_read(b"", 6, ocr)
     assert whole is True and calls == [(1, 6)]
+
+
+# --- 2026-12-07 (CLRR infra-113): the 551 undated dossiers -------------------
+
+
+def test_scanned_certificate_behind_a_digital_revocation_is_ocrd() -> None:
+    # Cert 117: the 1975 certificate is a scan on pages 1 to 3, the 2024
+    # revocation a text layer on 4 and 5. Only the scanned pages are OCR'd.
+    text_layer = _fixture_text("cert117_text_layer")
+    scanned = _fixture_text("cert117_scanned_pages_ocr")
+    calls: list[tuple[int, int]] = []
+
+    def ocr(_data, *, first_page, last_page):
+        calls.append((first_page, last_page))
+        return scanned if first_page == 1 else ""
+
+    columns = dossier_columns(make_text_pdf(["x"]), pdf_to_text=lambda _d: text_layer, ocr=ocr)
+    assert calls == [(1, 1), (2, 2), (3, 3)]
+    assert columns["dossier_text_method"] == "text_layer_and_ocr"
+    # The seal, not the petition's August 18, 1975 that opens the text.
+    assert columns["certification_order_date"] == "1975-10-22"
+    assert columns["certification_order_date_source"] == "issued_line"
+    assert columns["certification_status"] == "revoked"
+
+
+def test_a_dated_text_layer_is_not_ocrd() -> None:
+    def ocr(*_a, **_k):
+        raise AssertionError("OCR must not run when the text layer dates the certification")
+
+    columns = dossier_columns(
+        make_text_pdf(["x"]), pdf_to_text=lambda _d: _fixture_text("certification_only"), ocr=ocr
+    )
+    assert columns["pdf_fetch_status"] == "ok"
+
+
+def test_fraternal_order_of_police_is_a_party_not_an_order() -> None:
+    text = (
+        "CERTIFICATION OF REPRESENTATIVE\n"
+        "FRATERNAL ORDER OF\n"
+        "POLICE, LODGE 12,\n"
+        "Petitioner,\n"
+        "and CITY OF OCALA\n"
+        "ORDER OF POLICE,\n"
+        "ORDERED this 14th day of March, 1977 in Tallahassee, Florida.\n"
+    )
+    result = classify_dossier_text(text)
+    assert result["certification_order_date"] == "1977-03-14"
+    assert result["certification_order_date_source"] == "issued_line"
+    assert result["latest_order_title"] == "CERTIFICATION OF REPRESENTATIVE"
+
+
+def test_a_revocation_heading_never_gives_the_certification_date() -> None:
+    text = (
+        "VERIFICATION OF ELECTION RESULTS AND REVOCATION OF CERTIFICATION\n"
+        "I HEREBY CERTIFY that this document was filed and a copy served on each party on "
+        "October 17, 2013.\n"
+    )
+    result = classify_dossier_text(text)
+    assert result["certification_order_date"] == ""
+    assert result["certification_status"] == "revoked"
+
+
+def test_an_order_pages_later_does_not_lend_its_clerk_line() -> None:
+    # Cert 53: the 1975 certificate and ORDER TO NEGOTIATE on page 1, a 2024
+    # election order much later in the file.
+    text = (
+        "CERTIFICATION OF REPRESENTATIVE FOLLOWING RECOGNITION ACKNOWLEDGEMENT\nAND\n"
+        "ORDER TO NEGOTIATE\nThe Commission hereby CERTIFIES the Association.\n"
+        "ISSUED this 14th day of May, 1975 in Tallahassee, Florida.\n\f"
+        "page two\n\fpage three\n\f"
+        "ORDER DIRECTING ELECTION\nI HEREBY CERTIFY that this document was filed and a copy "
+        "served on each party on August 26, 2024.\n"
+    )
+    assert classify_dossier_text(text)["certification_order_date"] == "1975-05-14"
+    undated = text.replace("ISSUED this 14th day of May, 1975 in Tallahassee, Florida.", "")
+    assert classify_dossier_text(undated)["certification_order_date"] == ""
+
+
+_CERTIFY_AND_REVOKE = (
+    "VERIFICATION OF ELECTION RESULTS; CERTIFICATION\n"
+    "OF EXCLUSIVE COLLECTIVE\n"
+    "BARGAINING REPRESENTATIVE AND\n"
+    "REVOCATION OF CERTIFICATION\n"
+    "The Commission CERTIFIES the Petitioner. Certification number 187 3 is issued to the\n"
+    "International Union of Police Associations, AFL-CIO.\n"
+    "Certification number 1034, previously issued to Broward County Police Benevolent\n"
+    "Association, Inc., is hereby revoked.\n"
+    "I HEREBY CERTIFY that this document was filed and a copy served on each party on "
+    "October 16, 2015.\n"
+)
+
+
+def test_certify_and_revoke_order_dates_the_certificate_it_issued() -> None:
+    # File 1873: the order issued 1873 (OCR split the digits) and revoked 1034.
+    result = classify_dossier_text(_CERTIFY_AND_REVOKE, "1873")
+    assert result["certification_order_date"] == "2015-10-16"
+    assert result["certification_status"] == "in_effect"
+
+
+def test_certify_and_revoke_order_revokes_the_incumbent() -> None:
+    # File 1034: the same order is its revocation, not its certification.
+    result = classify_dossier_text(_CERTIFY_AND_REVOKE, "1034")
+    assert result["certification_order_date"] == ""
+    assert result["certification_status"] == "revoked"
+
+
+def test_certify_and_revoke_order_without_a_readable_number_gives_no_date() -> None:
+    result = classify_dossier_text(_CERTIFY_AND_REVOKE, "")
+    assert result["certification_order_date"] == ""
