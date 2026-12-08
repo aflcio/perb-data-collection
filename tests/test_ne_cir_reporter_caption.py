@@ -1,6 +1,9 @@
 """NE CIR reporter: caption parties beat filename abbreviations (infra-75)."""
 
 from pathlib import Path
+from urllib.parse import quote
+
+import pytest
 
 from perb_data_collection.collectors.ne_cir_reporter import (
     enrich_row_from_decision_html,
@@ -86,3 +89,99 @@ def test_enrich_marks_the_caption_as_the_party_source():
     assert enriched["decision_date"] == "2017-03-06"
     assert enriched["decision_year"] == "2017"
     assert "IBEW LOCAL 1536" in enriched["union_name"]
+
+
+def _volume_one_row(citation: str) -> dict[str, str]:
+    filename = quote(citation.replace(" ", "_"))
+    row = parse_decision_filename(
+        f"data/reporter/1_CIR_xx/{filename}.html",
+        volume_dir="1_CIR_xx",
+        volume_page_url="https://example/vol",
+        scraped_at="2026-12-01T00:00:00+00:00",
+    )
+    assert row is not None
+    return row
+
+
+@pytest.mark.parametrize(
+    ("citation", "page", "year"),
+    [
+        ("1 CIR 1 (1948)", "1", "1948"),
+        ("1 CIR 22 (1968). Case #22 appealed on May 23, 1968. Appeal", "22", "1968"),
+        ("1 CIR 33 (1971). Affirmed. 189 Neb. 37, 199 N.W.2d 747 (1972)", "33", "1971"),
+        ("1 CIR 34 (1971). Affirmed. 188 Neb. 772, 199 N.W. 2d 752 (1972)", "34", "1971"),
+        ("1 CIR 35,36,38 (1971)", "35", "1971"),
+        ("1 CIR 24-1 (1970), 1 CIR 24-10 (1972), 1 CIR 24-13 (1972)", "24", "1970"),
+        ("1 CIR 17 (from 1963 to 1967). Reversed. 179 Neb. 455 (1970)", "17", "1967"),
+        ("1 CIR 17. Reversed. 179 Neb. 455, 138 N.W.2d 422 (1970)", "17", ""),
+    ],
+)
+def test_filename_uses_cir_page_and_year_without_guessing_parties(citation, page, year):
+    row = _volume_one_row(citation)
+    assert (row["cir_page"], row["decision_year"], row["decision_date_precision"]) == (
+        page, year, "year" if year else ""
+    )
+    assert row["decision_date"] == ""
+    assert row["employer_name"] == row["union_name"] == row["party_source"] == ""
+
+
+def test_legacy_caption_keeps_first_labeled_parties_and_cleans_table_cells():
+    row = _volume_one_row("1 CIR 35,36,38 (1971)")
+    html = (FIXTURES / "ne_cir_decision_central_city.html").read_text()
+    enriched = enrich_row_from_decision_html(row, html)
+    assert enriched["union_name"] == "CENTRAL CITY EDUCATION ASSOCIATION"
+    assert enriched["employer_name"] == (
+        "THE SCHOOL DISTRICT OF CENTRAL CITY, IN THE COUNTY OF MERRICK, IN THE STATE OF "
+        "NEBRASKA, A Political Subdivision also known as CENTRAL CITY PUBLIC SCHOOLS"
+    )
+    assert enriched["party_source"] == "caption"
+
+
+def test_legacy_caption_assigns_roles_by_content_and_filed_date_wins():
+    row = _volume_one_row("1 CIR 24-1 (1970), 1 CIR 24-10 (1972)")
+    html = (FIXTURES / "ne_cir_decision_employer_plaintiff.html").read_text()
+    enriched = enrich_row_from_decision_html(row, html)
+    assert enriched["employer_name"] == "CITY OF LINCOLN"
+    assert enriched["union_name"] == "MUNICIPAL EMPLOYEES COUNCIL"
+    assert (enriched["decision_date"], enriched["decision_year"]) == ("1971-02-03", "1971")
+    assert enriched["decision_date_precision"] == "day"
+
+
+def test_court_heading_is_not_an_employer():
+    row = _volume_one_row("1 CIR 22 (1968) IN THE COURT OF INDUSTRIAL RELATIONS")
+    html = (FIXTURES / "ne_cir_decision_missing_employer.html").read_text()
+    enriched = enrich_row_from_decision_html(row, html)
+    assert row["employer_name"] == enriched["employer_name"] == ""
+    assert enriched["union_name"] == "LOCAL 12"
+
+
+def _named_row(stem: str) -> dict[str, str]:
+    row = parse_decision_filename(
+        f"data/reporter/14_CIR/{quote(stem)}.html",
+        volume_dir="14_CIR",
+        volume_page_url="https://example/vol",
+        scraped_at="2026-12-01T00:00:00+00:00",
+    )
+    assert row is not None
+    return row
+
+
+@pytest.mark.parametrize(
+    ("stem", "employer", "union"),
+    [
+        # The employer filed: the side after "v" is the union.
+        ("14_CIR_167_(2003)_City_of_Plattsmouth_v_Int_Union_Op_Eng_571",
+         "City of Plattsmouth", "Int Union Op Eng 571"),
+        # The usual order, and an employer the role tokens do not recognise.
+        ("13_CIR_342_(2000)_McCook_ESP_Assn_v_McCook_Pub_Schools",
+         "McCook Pub Schools", "McCook ESP Assn"),
+        ("16_CIR_394_(2009)_IBEW_763_v_OPPD", "OPPD", "IBEW 763"),
+        # An individual against a union is not an employer.
+        ("15_CIR_1_(2004)_Regina_Davis_et_al_v_FOP_Lodge_8_Douglas_Co",
+         "", "FOP Lodge 8 Douglas Co"),
+    ],
+)
+def test_filename_parties_follow_content_not_position(stem, employer, union):
+    row = _named_row(stem)
+    assert (row["employer_name"], row["union_name"]) == (employer, union)
+    assert row["decision_year"] and row["decision_date_precision"] == "year"
