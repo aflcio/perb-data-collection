@@ -16,15 +16,19 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from html import unescape
 from typing import Any
 from urllib.parse import unquote, urljoin
-
-from html import unescape
 
 from perb_data_collection.csv_io import write_wide_csv
 from perb_data_collection.dates import find_dates
 from perb_data_collection.http import fetch_url
-from perb_data_collection.party_roles import assign_roles, clean_party_text
+from perb_data_collection.party_roles import (
+    assign_roles,
+    clean_party_text,
+    is_personal_name,
+    strip_unbalanced_parens,
+)
 
 FLOW_NAME = "NE CIR Reporter Flow"
 REPORT_PREFIX = "ne_cir_reporter"
@@ -74,6 +78,19 @@ _DECISION_HREF_RE = re.compile(
 # 1_CIR_1_(1948).html
 _FILENAME_RE = re.compile(
     r"^(?P<vol>\d+)_CIR_?(?P<page>\d+)__?\((?P<year>\d{4})\)(?:_(?P<rest>.+))?$",
+    flags=re.I,
+)
+# Only page numbers and their separators may come between CIR and its year.
+# A later parenthesized year may belong to a Nebraska Supreme Court citation.
+_CIR_CITATION_RE = re.compile(
+    r"^\d+\s+CIR\s*(?P<page>\d+)(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*"
+    r"(?:\s*\((?:from\s+\d{4}\s+to\s+)?(?P<year>\d{4})\))?",
+    flags=re.I,
+)
+_COURT_HEADING_RE = re.compile(
+    r"\b(?:in\s+the\s+)?court\s+of\s+industrial\s+relations"
+    r"(?:\s+of\s+the\s+state\s+of\s+nebraska)?\b"
+    r"|\b(?:nebraska\s+)?commission\s+of\s+industrial\s+relations\b",
     flags=re.I,
 )
 _TAG = re.compile(r"<[^>]+>")
@@ -152,7 +169,7 @@ def _split_parties(rest: str) -> tuple[str, str]:
     )
     if city:
         return city.group(2).strip(), city.group(1).strip()
-    # Fallback: put full string as employer label for ACE city/state geocode of NE
+    # A filename can name only the employer.
     return text, ""
 
 
@@ -199,6 +216,32 @@ def _html_to_lines(html: str) -> list[str]:
 
 
 _CASE_NO_RE = re.compile(r"\bcase\s+no\.?\s*(?P<num>\d+(?:\.\d+)?)", flags=re.I)
+_LEGACY_CASE_NOS_RE = re.compile(
+    r"\bcases?\s+nos?\.?\s*[:#]?\s*\d+(?:[.-]\d+)?"
+    r"(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+(?:[.-]\d+)?)*",
+    flags=re.I,
+)
+_LEGACY_ROLE_RE = re.compile(r"\b(plaintiff|defendant)s?\b[.,;:) \t]*$", re.I | re.M)
+_LEGACY_JOIN_RE = re.compile(r"^(?:vs?\.?\s+|and\s+)", re.I)
+_UNINCORPORATED_RE = re.compile(r",\s+an unincorporated association$", re.I)
+
+
+def _legacy_caption(caption: str) -> tuple[str, str] | None:
+    caption = _CIR_CITATION_RE.sub("", caption).lstrip(" .,:;")
+    caption = _COURT_HEADING_RE.sub("", caption, count=1)
+    caption = _LEGACY_CASE_NOS_RE.sub(" ", caption)
+    sides: dict[str, str] = {}
+    start = 0
+    for label in _LEGACY_ROLE_RE.finditer(caption):
+        side = " ".join(strip_unbalanced_parens(caption[start : label.start()]).split())
+        side = _LEGACY_JOIN_RE.sub("", side.strip(" ,;:."))
+        # Semicolons can list multiple parties under one plural label.
+        first = side.split(";", 1)[0].strip(" ,;:.")
+        sides.setdefault(label.group(1).lower(), _UNINCORPORATED_RE.sub("", first))
+        if "plaintiff" in sides and "defendant" in sides:
+            return sides["plaintiff"], sides["defendant"]
+        start = label.end()
+    return None
 
 
 def parse_decision_caption(html: str) -> tuple[str, str] | None:
@@ -239,22 +282,25 @@ def parse_decision_document(html: str) -> dict[str, str]:
             start = i + 1
             break
 
-    end = len(lines)
+    end = body_start = len(lines)
     for i in range(start, len(lines)):
         low = lines[i].lower()
-        if low.startswith("case no") or "findings and order" in low or low.startswith(
-            "nature of the case"
-        ):
-            end = i
+        if "findings and order" in low or low.startswith(("nature of the case", "filed ")):
+            body_start = i
             break
+        if end == len(lines) and low.startswith("case no"):
+            end = i
+    end = min(end, body_start)
 
+    legacy = _legacy_caption("\n".join(lines[:body_start]))
     case_no = _CASE_NO_RE.search("\n".join(lines[start:]))
     if case_no:
         out["cir_case_number"] = case_no.group("num")
     # The decision's own "Filed March 6, 2017" line under the caption; later
     # "filed" verbs in the body ("the Petitioner filed ...") carry other dates.
     filed = None
-    for line in lines[end : end + 12]:
+    date_start = body_start if legacy else end
+    for line in lines[date_start : date_start + 12]:
         if re.match(r"(?i)^filed\b", line):
             hits = find_dates(line)
             filed = hits[0] if hits else None
@@ -264,22 +310,22 @@ def parse_decision_document(html: str) -> dict[str, str]:
         out["decision_date_raw"] = filed.raw
         out["decision_date_precision"] = filed.precision
 
-    caption = " ".join(lines[start:end])
-    caption = _WS.sub(" ", caption).strip()
-    if not caption:
-        return out
+    if legacy:
+        left, right = legacy
+    else:
+        caption = " ".join(lines[start:end])
+        # Split on a standalone v. / vs. between parties.
+        split = re.split(r"(?<![A-Za-z])vs?\.?(?![A-Za-z])", caption, maxsplit=1, flags=re.I)
+        if len(split) != 2:
+            return out
+        left, right = map(clean_party_text, split)
 
-    # Split on a standalone v. / vs. between parties.
-    split = re.split(r"(?<![A-Za-z])vs?\.?(?![A-Za-z])", caption, maxsplit=1, flags=re.I)
-    if len(split) != 2:
-        return out
-
-    left = clean_party_text(split[0])
-    right = clean_party_text(split[1])
     if not left or not right:
         return out
     out["petitioner"], out["respondent"] = left[:240], right[:240]
     employer, union = assign_roles(left, right)
+    if _COURT_HEADING_RE.search(employer) or _CIR_CITATION_RE.match(employer):
+        employer = ""
     out["employer_name"], out["union_name"] = employer[:240], union[:240]
     return out
 
@@ -306,7 +352,8 @@ def parse_decision_filename(
     if not match:
         # Still land a row with raw filename.
         case_number = stem.replace("_", " ")
-        employer, union = _scrub_employer_as_union(case_number, "")
+        citation = _CIR_CITATION_RE.match(case_number)
+        year = (citation.group("year") or "") if citation else ""
         return {
             "row_key": f"{AGENCY_CODE}:{stem[:120]}",
             "source_agency_code": AGENCY_CODE,
@@ -314,17 +361,17 @@ def parse_decision_filename(
             "canonical_case_type": "ARBITRATION",
             "native_case_type": "CIR_REPORTER",
             "cir_volume": volume_dir.split("_", 1)[0],
-            "cir_page": "",
-            "decision_year": "",
+            "cir_page": citation.group("page") if citation else "",
+            "decision_year": year,
             "decision_date": "",
             "decision_date_raw": "",
-            "decision_date_precision": "",
+            "decision_date_precision": "year" if year else "",
             "cir_case_number": "",
-            "employer_name": employer,
-            "union_name": union,
+            "employer_name": "",
+            "union_name": "",
             "petitioner": "",
             "respondent": "",
-            "party_source": "filename" if (employer or union) else "",
+            "party_source": "",
             "document_title": stem,
             "jurisdiction_city": "",
             "jurisdiction_state": "NE",
@@ -340,9 +387,18 @@ def parse_decision_filename(
     year = match.group("year")
     rest = match.group("rest") or ""
     employer, union = _split_parties(rest) if rest else ("", "")
+    if employer and union:
+        # "City of Plattsmouth v Int Union Op Eng 571": the side after "v" is
+        # not always the employer. Swap when the content proves either side
+        # sits in the other's place; otherwise keep the positional guess.
+        proved_employer, proved_union = assign_roles(union, employer)
+        if proved_employer == union or proved_union == employer:
+            employer, union = union, employer
+            if is_personal_name(re.sub(r"\s+et\s+al\.?$", "", employer, flags=re.I)):
+                employer = ""
     employer, union = _scrub_employer_as_union(employer, union)
-    if not employer and not union:
-        employer = f"CIR Volume {vol} p.{page}"
+    if _COURT_HEADING_RE.search(employer) or _CIR_CITATION_RE.match(employer):
+        employer = ""
     case_number = f"{vol} CIR {page} ({year})"
     title = unquote(stem)
     return {
@@ -356,7 +412,7 @@ def parse_decision_filename(
         "decision_year": year,
         "decision_date": "",
         "decision_date_raw": "",
-        "decision_date_precision": "",
+        "decision_date_precision": "year",
         "cir_case_number": "",
         "employer_name": employer,
         "union_name": union,
@@ -378,10 +434,14 @@ def enrich_row_from_decision_html(row: dict[str, str], html: str) -> dict[str, s
     """Prefer caption parties, the CIR case number and the filed date."""
     parsed = parse_decision_document(html)
     out = dict(row)
-    for key in ("petitioner", "respondent", "cir_case_number", "decision_date",
-                "decision_date_raw", "decision_date_precision"):
+    for key in (
+        "petitioner", "respondent", "cir_case_number", "decision_date",
+        "decision_date_raw", "decision_date_precision",
+    ):
         if parsed[key]:
             out[key] = parsed[key]
+    if parsed["decision_date"]:
+        out["decision_year"] = parsed["decision_date"][:4]
     if not (parsed["employer_name"] or parsed["union_name"]):
         return out
     employer, union = _scrub_employer_as_union(parsed["employer_name"], parsed["union_name"])
