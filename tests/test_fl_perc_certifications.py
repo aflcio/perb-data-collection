@@ -568,7 +568,7 @@ _CERTIFY_AND_REVOKE = (
     "OF EXCLUSIVE COLLECTIVE\n"
     "BARGAINING REPRESENTATIVE AND\n"
     "REVOCATION OF CERTIFICATION\n"
-    "The Commission CERTIFIES the Petitioner. Certification number 187 3 is issued to the\n"
+    "The Commission CERTIFIES the Petitioner. Certification number _187 3 is issued to the\n"
     "International Union of Police Associations, AFL-CIO.\n"
     "Certification number 1034, previously issued to Broward County Police Benevolent\n"
     "Association, Inc., is hereby revoked.\n"

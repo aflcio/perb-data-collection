@@ -406,7 +406,8 @@ def _issuing_order_role(body: str, cert_no: str) -> str:
         return ""
     number = _certificate_number_re(cert_no)
     flat = re.sub(r"\s+", " ", body)
-    label = r"Certification\s+(?:number|no\.?)\s+"
+    # The number is often typed into a blank: "Certification number _1377".
+    label = r"Certification\s+(?:number|no\.?)\s*[_#]*\s*"
     if re.search(label + number + r"\s+is\s+issued", flat, re.I):
         return "issues"
     if re.search(label + number + r"\b,?\s+previously\s+issued[^.]{0,240}?revoked", flat, re.I):
