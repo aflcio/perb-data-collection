@@ -13,7 +13,7 @@ perb-collect nj-perc-issued-decisions --out ./out
 
 ## Representation note (2026-08-26)
 
-IssuedDecisions is a **case / ULP archive**, not a certification registry. In CLRR staging,
+IssuedDecisions is a **case / ULP archive**, not a certification registry. In the collected rows,
 `union_name` is empty on all ~5.2k rows; parties (if any) live only in linked PDFs. Do **not**
 chase bulk PDF NLP of this feed for exclusive-rep evidence.
 

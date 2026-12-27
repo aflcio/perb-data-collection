@@ -51,7 +51,7 @@ Profiles are grouped by ETL Priority tier. Agencies not yet reached in any resea
 
 **Site:** mass.gov/dlr, pubinfo.dlr.state.ma.us
 
-- **Searchability:** Dedicated "Public Information Search" tool (Union Certifications, Contracts, Union reports, Case Documents with REP/WMA/ULP/…). Cert path is **employer-autocomplete gated** — `Search_Employer.ashx` returns \~**1,096** employer names (letter walk, 2026-07-19); no statewide bulk cert table. Mass.gov decisions hub **403** from engineering host.  
+- **Searchability:** Dedicated "Public Information Search" tool (Union Certifications, Contracts, Union reports, Case Documents with REP/WMA/ULP/…). Cert path is **employer-autocomplete gated** — `Search_Employer.ashx` returns \~**1,096** employer names (letter walk, 2026-07-19); no statewide bulk cert table. Mass.gov decisions hub returns **403** to plain HTTP.  
 - **Structured Metadata:** Case-number prefixes (MUP/CAS/ARB/REP/…) pre-classify case type cheaply once a case is retrieved.  
 - **Stable Identifiers:** Yes.  
 - **Historical Depth:** Pubinfo corpus not fully dated this pass; older material via records request.  
@@ -354,7 +354,7 @@ Profiles are grouped by ETL Priority tier. Agencies not yet reached in any resea
 - **Structured Metadata:** Yes on the cert registry (Drupal id, posted date, union category, PDF URL). Decision archive remains thin beyond year-sequence IDs.  
 - **Stable Identifiers:** Certification document ids; legacy decisions use "PELRB Decision No. {year}-{number}".  
 - **Historical Depth:** Cert dates in the live registry span at least 1976–2026.  
-- **Anti-bot Protection:** **Akamai 403** from the engineering host (and PDF CDN `mm.nh.gov`); browser / residential egress works.  
+- **Anti-bot Protection:** **Akamai 403** to plain HTTP (and PDF CDN `mm.nh.gov`); browser / residential egress works.  
 - **Recommended Connector Type:** Structured search portal (archetype 1) via Documents API when egress clears; until then oneshot TSV harvest + CLI (same class as FL PERC).  
 - **Last Verified:** July 2026 (retest 2026-07-19 — Bargaining Units API primary)
 

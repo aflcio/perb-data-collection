@@ -2,7 +2,7 @@
 
 WHAT THIS FILE IS FOR
 ---------------------
-SuPERB's Blazor document search is broken from this host. The Employment Appeal
+SuPERB's Blazor document search does not return results. The Employment Appeal
 Board instead publishes unit-certification PDFs as paginated Drupal teasers under
 six employer-type paths (cities, counties, K-12, AEAs, CCs, state).
 
@@ -12,8 +12,7 @@ prints no date, so each linked PDF is read for the order's own date: the text
 layer when there is one, otherwise OCR (most are scans). The board signs every
 order "Dated at Des Moines, Iowa, this 28th day of July, 2009"; orders filed
 through SuPERB also carry an "Electronically Filed 2017-09-26" stamp, used only
-when the signed line cannot be read. Then shared state-PERB ACE (GeoCensus) runs
-on Iowa city + state.
+when the signed line cannot be read.
 """
 
 from __future__ import annotations
@@ -67,8 +66,8 @@ WIDE_FIELDNAMES: tuple[str, ...] = (
     "source_page_url",
     "source_url",
     "scraped_at",
-    # Read from the PDF (2026-12-07, CLRR infra-113). Trailing, so the loader
-    # adds them to the table without disturbing the columns before them.
+    # Read from the PDF (added 2026-12-07). Trailing, so a consumer's existing
+    # columns keep their positions.
     "order_date",
     "order_date_raw",
     "order_date_precision",

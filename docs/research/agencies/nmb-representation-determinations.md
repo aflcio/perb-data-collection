@@ -195,7 +195,7 @@ how many differ from the applicant.
 6. **Document link moves between columns.** Through 2023 the PDF/WPD link hangs off the `Page Cite` cell; from FY2024 it hangs off the `{vol} NMB Number` cell. `_document_href` tries Page Cite, then the volume cell, then the first linked cell in the row.
 7. **1990s determinations are WordPerfect** (`…/25n01.wpd`), not PDF. The document reader skips anything that is not `.pdf` and logs it; those rows keep empty certified columns.
 8. **A transfer of certification is not a new certification.** `Transfer of Certification` / `Certification transferred` is 23-27 rows in some years — enough to swamp the real certifications if the classifier keyed on the word "certification" alone. It is classified `false`; if downstream wants successor-union evidence it needs its own treatment.
-9. **Python `urllib` fails TLS on `nmb.gov` from macOS** (`CERTIFICATE_VERIFY_FAILED: Basic Constraints of CA cert not marked critical`). `curl` and `requests`/`httpx` with certifi are fine. Verify on the worker before scheduling.
+9. **Python `urllib` fails TLS on `nmb.gov` from macOS** (`CERTIFICATE_VERIFY_FAILED: Basic Constraints of CA cert not marked critical`). `curl` and `requests`/`httpx` with certifi are fine. Verify on the machine that will run it before scheduling.
 
 ---
 
@@ -225,4 +225,3 @@ WordPress site, but the REST API requires auth — **parse the HTML, do not chas
 
 - [x] Implement `perb_data_collection/collectors/nmb_representation_determinations.py`
 - [x] Add row to [registry.md](../registry.md)
-- [x] FirstLogic side: thin re-export shim + wide/S3/BQ load; ACE deferred (no address)

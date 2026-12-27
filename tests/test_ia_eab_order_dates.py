@@ -1,4 +1,4 @@
-"""Iowa EAB: the order's own date, read from each certification PDF (CLRR infra-113).
+"""Iowa EAB: the order's own date, read from each certification PDF.
 
 Fixtures are OCR text of real orders: 1083 (2009, signed), 297 (2017, signed a
 month before its SuPERB filing stamp), 448 (1995, handwritten day), 292 (1980,

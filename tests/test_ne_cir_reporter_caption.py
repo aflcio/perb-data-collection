@@ -1,4 +1,4 @@
-"""NE CIR reporter: caption parties beat filename abbreviations (infra-75)."""
+"""NE CIR reporter: caption parties beat filename abbreviations."""
 
 from pathlib import Path
 from urllib.parse import quote

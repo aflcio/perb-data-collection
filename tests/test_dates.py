@@ -21,7 +21,7 @@ def test_spelled_ordinal_and_numeric_forms() -> None:
 
 
 def test_impossible_years_are_not_dates() -> None:
-    # Typed years seen in the warehouse: WA PERC 3036, F-7 3021, BLAW 5003 and 1001.
+    # Typed years seen in real filings: WA PERC 3036, F-7 3021, BLAW 5003 and 1001.
     for text in ("June 3, 3036", "March 30, 3021", "May 1, 5003", "October 2, 1001"):
         assert find_dates(text, today=TODAY) == []
     assert not bounded(2028, today=TODAY)

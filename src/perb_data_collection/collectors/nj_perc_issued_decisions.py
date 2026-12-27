@@ -8,8 +8,7 @@ ExpandView returns every decision row (decision number, employer label,
 issued datetime, PDF $File link) without clicking year categories in HTML.
 
 Walk that XML with Domino position-based paging (~5k rows historically),
-map employer labels into jurisdiction hints, and land through shared
-state-PERB ACE (GeoCensus).
+and map employer labels into jurisdiction hints.
 """
 
 from __future__ import annotations

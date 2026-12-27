@@ -3,10 +3,10 @@
 WHAT THIS FILE IS FOR
 ---------------------
 Scrape PERC's pending representation case table (employer, case number, status,
-filed date), then run shared state-PERB ACE (GeoCensus) into Redshift.
+filed date).
 
 Decisia "Certification" advanced search (typ=103) is currently CAPTCHA/WAF
-gated from this host; pending cases on perc.wa.gov remain the shippable feed.
+gated; pending cases on perc.wa.gov remain the shippable feed.
 
 Source: https://perc.wa.gov/pending-representation-cases/
 """

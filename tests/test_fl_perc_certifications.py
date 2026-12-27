@@ -178,7 +178,7 @@ def test_image_only_dossier_that_ocr_cannot_read_says_so() -> None:
 def test_scanned_cert_999_is_ocrd_and_its_later_revocation_wins() -> None:
     # FL_PERC:999 (West Melbourne / FOP): certified 1992 (RC-92-039), then a
     # 1994 decertification election revoked it (RD-93-016). The dossier is a
-    # scan; this is its OCR text as the CLRR curation server read it.
+    # scan; this is its OCR text.
     text = _fixture_text("cert999_west_melbourne_ocr")
     columns = dossier_columns(
         make_image_only_pdf(), ocr=lambda _data, **_kw: text
@@ -487,7 +487,7 @@ def test_short_dossier_is_ocrd_whole() -> None:
     assert whole is True and calls == [(1, 6)]
 
 
-# --- 2026-12-07 (CLRR infra-113): the 551 undated dossiers -------------------
+# --- 2026-12-07: the 551 undated dossiers ------------------------------------
 
 
 def test_scanned_certificate_behind_a_digital_revocation_is_ocrd() -> None:

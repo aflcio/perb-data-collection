@@ -1,4 +1,4 @@
-"""Maryland laborboards election certifications → employer ACE (GeoCensus) → Redshift."""
+"""Maryland laborboards election certifications."""
 
 from __future__ import annotations
 

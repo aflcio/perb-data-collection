@@ -4,9 +4,9 @@ WHAT THIS FILE IS FOR
 ---------------------
 Oregon Employment Relations Board final orders live in OCLC ContentDM collection
 p17027coll9. Paginate the dmQuery JSON API for title / date / case name / type,
-split parties from the Official Case Name (`subjec`), map ERB case-type labels
-into the shared canonical_case_type enum, then run shared state-PERB ACE
-(GeoCensus). Cadence is monthly — the archive is large (~4.8k+ orders).
+split parties from the Official Case Name (`subjec`), and map ERB case-type
+labels into the shared canonical_case_type enum. Monthly is often
+enough: the archive is large (~4.8k+ orders).
 """
 
 from __future__ import annotations
