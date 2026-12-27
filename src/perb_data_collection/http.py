@@ -17,8 +17,8 @@ DEFAULT_USER_AGENT = (
 # Several boards' document hosts reject a non-browser client outright: Delaware
 # PERB's WAF answers "Request Rejected" (HTTP 200, an HTML page, 244 bytes) to
 # the identifiable user agent above, and serves the PDF to this header set.
-# The same set is what the CLRR curation server sends when it reads these
-# documents, and Florida PERC serves its dossiers to it.
+# Florida PERC serves its grid and dossiers to it too. These requests do not name
+# the project; the README lists the collectors that use them.
 BROWSER_HEADERS: dict[str, str] = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "

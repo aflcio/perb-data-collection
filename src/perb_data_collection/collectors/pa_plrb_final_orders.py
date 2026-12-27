@@ -3,9 +3,8 @@
 WHAT THIS FILE IS FOR
 ---------------------
 PA.gov publishes PLRB Final Orders as year-indexed HTML lists with PDF links
-(Union v. Employer titles). Walk the index → each year page, recover case
-numbers from PERA/PF/PLRA-style filename tokens, then run shared state-PERB
-ACE (GeoCensus) on employer jurisdiction hints.
+(Union v. Employer titles). Walk the index → each year page and recover case
+numbers from PERA/PF/PLRA-style filename tokens.
 
 The listing prints each order's docket number on the line under its link
 ("PF-R-25-56-W"). That is the case number; the filename token is only a

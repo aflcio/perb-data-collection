@@ -90,7 +90,7 @@ def test_listing_docket_line_is_the_case_number_and_the_key_does_not_move() -> N
     assert row["docket_number"] == "PF-R-25-56-W"
     assert row["case_number"] == "PF-R-25-56-W"
     assert row["canonical_case_type"] == "CERTIFICATION"
-    # The warehouse key stays on the filename token it has always used.
+    # The row key stays on the filename token it has always used.
     assert row["row_key"] == "PA_PLRB:2026:pittsburgh-pf25-56:pittsburgh-pf25-56.pdf"
 
 

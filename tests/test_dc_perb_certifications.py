@@ -72,8 +72,7 @@ def test_parse_certification_table_removes_employer_list_punctuation() -> None:
 def test_parse_order_date_prefers_body_date_over_stamp() -> None:
     # Sampled from a real DC PERB certification PDF (pdftotext -l 2 -layout):
     # the e-filing stamp near the top postdates the order body's signature
-    # date by over a week, so the body date is the one that belongs in the
-    # warehouse.
+    # date by over a week, so the body date is the one to keep.
     text = (
         "                                                                          RECEIVED\n"
         "                                                                          Jul 25 2025 07:46PM EDT\n"

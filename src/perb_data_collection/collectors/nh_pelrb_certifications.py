@@ -4,12 +4,12 @@ WHAT THIS FILE IS FOR
 ---------------------
 Load the PELRB Bargaining Units certification registry harvested from
 www.pelrb.nh.gov/bargaining-units (Documents API subcategory 706). Live hosts
-are Akamai-blocked from this engineering IP, so the default ingest path reads a
+return Akamai 403s to many non-browser clients, so the default ingest path reads a
 local TSV harvest (`data/NH-PERB/nh_pelrb_certifications.tsv`) rather than
 scraping. Title rows embed employer + union; we strip the union taxonomy label
-for ACE and set jurisdiction_state=NH.
+and set jurisdiction_state=NH.
 
-No Prefect schedule — oneshot / manual reload only (same class as FL PERC).
+Not suited to a schedule: refresh the harvest by hand when it goes stale.
 """
 
 from __future__ import annotations

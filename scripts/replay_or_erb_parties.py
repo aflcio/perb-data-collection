@@ -5,8 +5,8 @@ pure function of the Official Case Name, so running it over the captions that
 are already loaded predicts the next load exactly.
 
 Input is a CSV with ``row_key, case_number, native_case_type,
-official_case_name, employer_name, union_name`` (the loaded values, exported
-read-only from ``clrr_prod.or_erb_contentdm_order_staging``).
+official_case_name, employer_name, union_name``: the values you loaded from an
+earlier run of the collector.
 
     uv run python scripts/replay_or_erb_parties.py captions.csv [--diff out.csv]
 

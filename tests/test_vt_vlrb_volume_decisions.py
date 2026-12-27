@@ -1,4 +1,4 @@
-"""Tests for Vermont VLRB volume-decision filename party parsing (infra-35)."""
+"""Tests for Vermont VLRB volume-decision filename party parsing."""
 
 from __future__ import annotations
 

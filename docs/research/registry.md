@@ -78,7 +78,6 @@ Keep these next to the registry so new contributors do not rediscover them the h
 | False-positive “captcha” strings | CA PERB | Confirm real API/HTML payload before marking blocked |
 | Image-only PDFs | MI MERC | Re-probe recent year PDFs with `pdftotext` first; OCR only if still empty |
 | Better primary than the bookmark | IA EAB vs SuPERB; KS labordecisions vs www; NH Documents API; NJ Contracts vs IssuedDecisions | Prefer cert registries, CBA unit indexes, and structured APIs |
-| Not Zscaler | — | PERB blocks are host/WAF/CAPTCHA. Laptop Zscaler ≠ flogic egress to Akamai/BITS |
 
 Representation-focused backlog (2026-08-26): [representation-gaps-2026-08-26.md](representation-gaps-2026-08-26.md).
 

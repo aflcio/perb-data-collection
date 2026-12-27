@@ -645,7 +645,7 @@ def discover_report_urls(index_html: str, *, index_url: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-# Downstream keys (CLRR source_record_id) are 128 characters. Leave room for a
+# Keys stay within 128 characters for consumers that store them. Leave room for a
 # ":NN" repeat ordinal.
 MAX_ROW_KEY_LENGTH = 128
 _ROW_KEY_BASE_LIMIT = MAX_ROW_KEY_LENGTH - 4
@@ -670,7 +670,7 @@ def _assign_row_keys(rows: list[dict[str, str]]) -> None:
         ))
         if len(base) > _ROW_KEY_BASE_LIMIT:
             # A long list of crafts ("AIRCRAFT-MECHANICS-RELATED-REFUELERS-...") would
-            # overrun the 128-character source_record_id CLRR curation keys on.
+            # overrun the 128-character key limit.
             digest = hashlib.sha1(base.encode("utf-8")).hexdigest()[:10]
             base = f"{base[:_ROW_KEY_BASE_LIMIT - 12]}:H{digest}"
         counts[base] += 1

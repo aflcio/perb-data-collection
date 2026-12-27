@@ -12,7 +12,7 @@
 [`nmb-representation-determinations`](nmb-representation-determinations.md) lands the Board's
 certifications. A certification exists only where a craft or class was organised, or re-run,
 since the listing began in 1998. Units that have held a craft without a new election since then
-never appear there. Measured against CLRR's determinations mart on 2026-09-29: APA at American and
+never appear there. Measured against the collected determinations on 2026-09-29: APA at American and
 SWAPA at Southwest have no certification, and of the Class I railroads only one CSX coal-loading
 unit does, so BLET, SMART-TD and BMWED at Union Pacific, BNSF and CSX are absent. Airline mergers
 forced new elections, so Delta/ALPA (2009) and United/AFA and ALPA (2011) *are* in the listing;
@@ -151,11 +151,10 @@ The prefix is the Board's case type. The collector keeps every prefix and record
    "Multiple"), not under each Class I railroad.
 6. **Known losses.** Two May 1999 reports print misaligned one-cell-per-row tables in their
    representation sections; 14 rows across the corpus have no parseable case number.
-7. **TLS from an inspected network.** On a host behind Zscaler TLS inspection (this research
-   host), Python `urllib` fails with `CERTIFICATE_VERIFY_FAILED` because the proxy re-signs nmb.gov
+7. **TLS from an inspected network.** On a network whose proxy inspects TLS, Python `urllib`
+   fails with `CERTIFICATE_VERIFY_FAILED` because the proxy re-signs nmb.gov
    with a root that only the macOS keychain trusts; curl works. This is the same failure the
-   determinations doc records as caveat 9, and it is the host, not nmb.gov. The FirstLogic worker
-   already runs the determinations collector with the same client.
+   determinations doc records as caveat 9, and it is the network, not nmb.gov.
 
 ---
 
@@ -187,4 +186,3 @@ The prefix is the Board's case type. The collector keeps every prefix and record
 
 - [x] Implement `perb_data_collection/collectors/nmb_weekly_activity_reports.py`
 - [x] Add row to [registry.md](../registry.md)
-- [ ] FirstLogic side: thin re-export shim + wide/S3/BQ load; ACE deferred (no address)

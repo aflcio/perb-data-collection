@@ -4,8 +4,7 @@ WHAT THIS FILE IS FOR
 ---------------------
 Enumerate CIR Reporter volumes on nebraska.gov's reporter_and_appeals_search,
 parse decision filenames for citation / year / party hints, enrich parties from
-decision HTML captions when fetchable (infra-75), and land a wide index feed
-through shared state-PERB ACE (GeoCensus).
+decision HTML captions when fetchable, and write a wide index.
 
 Most CIR matters are wage/interest disputes rather than pure certifications;
 `canonical_case_type` defaults to ARBITRATION with filename heuristics for
@@ -95,7 +94,7 @@ _COURT_HEADING_RE = re.compile(
 )
 _TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"[ \t]+")
-#: Filename / index tokens that are the respondent employer, not a union (infra-75).
+#: Filename / index tokens that are the respondent employer, not a union.
 _EMPLOYER_ONLY_UNION = re.compile(
     r"^(STATE OF NE(?:BRASKA)?|THE STATE OF NE(?:BRASKA)?)\b",
     re.I,
@@ -248,7 +247,7 @@ def parse_decision_caption(html: str) -> tuple[str, str] | None:
     """Return (employer_name, union_name) from a CIR decision body caption.
 
     Word-exported decisions put Petitioner / v. / Respondent in the body. Prefer
-    that over filename abbreviations (infra-75). Roles are decided by content
+    that over filename abbreviations. Roles are decided by content
     (:func:`perb_data_collection.party_roles.assign_roles`), not by which side
     of the "v." a party sits on: employers petition the CIR too.
     """
@@ -331,7 +330,7 @@ def parse_decision_document(html: str) -> dict[str, str]:
 
 
 def _scrub_employer_as_union(employer: str, union: str) -> tuple[str, str]:
-    """Move known employer-only tokens out of union_name (infra-75)."""
+    """Move known employer-only tokens out of union_name."""
     if union and _EMPLOYER_ONLY_UNION.match(union.strip()):
         if not employer or _EMPLOYER_ONLY_UNION.match(employer.strip()):
             return union.strip(), ""

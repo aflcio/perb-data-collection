@@ -1,22 +1,18 @@
 # Representation-only PERB gaps — 2026-08-26
 
 **Scope:** What still yields **exclusive-rep / certification / unit roster / CBA-with-union-employer** evidence.  
-**Out of scope here:** scrape-quality reloads on already-shipped collectors (operator-owned).  
-**Related:** [registry.md](registry.md), [playbook.md](playbook.md), CLRR empty-union ticket `infra-24`.
+**Out of scope here:** scrape-quality reloads on already-shipped collectors (tracked separately).  
+**Related:** [registry.md](registry.md), [playbook.md](playbook.md).
 
-## Network blocks (not Zscaler)
-
-PERB scrape research does **not** name Zscaler. CLRR Zscaler notes are about BigQuery TLS, not board hosts.
+## Network blocks
 
 | Pattern | Boards | Guidance |
 |---------|--------|----------|
-| Soft bot gate (curl fails, browser OK) | FL, NH, OH, often KS www | Oneshot / Playwright harvest; do not schedule from flogic |
+| Soft bot gate (curl fails, browser OK) | FL, NH, OH, often KS www | Oneshot / Playwright harvest; do not schedule |
 | Hard WAF / reject | CT SBLR (BITS), MT BOPA, MN search (Radware) | Do not fight; adjacent lists or records request only |
 | Akamai 403 | NH (`pelrb.nh.gov`, `mm.nh.gov`), sometimes KS www | Browser Documents API / alternate host |
 | Decisia / Lexum CAPTCHA | WA historical certs, NY Lexum | No CAPTCHA SaaS; FOIA if historical WA is required |
 | Egress timeout | FL `perc.myflorida.com` | Off-host / browser refresh of existing oneshot |
-
-Laptop Zscaler changes will not make flogic curl clear Akamai or BITS.
 
 ## Highest-value remaining representation work
 
@@ -25,7 +21,7 @@ Laptop Zscaler changes will not make flogic curl clear Akamai or BITS.
 - **Why it counts:** Structured employer + union + unit code + size + dates + PDF. Same product role as eCommons PERB CBAs / NYC OCB (who represents which public unit), not election ballots.
 - **Source:** https://serb.ohio.gov/view-document-archive/collective-bargaining-agreements (DataTable ~29,403 rows; still live as of this note).
 - **Blocker:** Soft gate (browser OK; curl often 404). Jul-19 harvest stalled on local Playwright/CDP tooling, not missing data.
-- **Path:** Off-host Chrome/Playwright dump → harvest file → oneshot ACE/Redshift. No Prefect cron until plain HTTP works.
+- **Path:** Off-host Chrome/Playwright dump → harvest file → oneshot collector. No scheduled run until plain HTTP works.
 - **Plan:** [agencies/oh-serb-clearinghouse.md](agencies/oh-serb-clearinghouse.md)
 
 ### 2. New Jersey: pivot off IssuedDecisions
@@ -47,7 +43,7 @@ Laptop Zscaler changes will not make flogic curl clear Akamai or BITS.
 
 ## Oneshots we already have (refresh only)
 
-These are representation corpora already in Redshift. Network blocks affect **refresh and document curation**, not “missing state.”
+These are representation corpora already collected. Network blocks affect **refresh and document curation**, not “missing state.”
 
 | Board | Corpus | Block | Action |
 |-------|--------|-------|--------|

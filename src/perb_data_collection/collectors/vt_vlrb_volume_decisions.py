@@ -61,8 +61,8 @@ _NAME_RE = re.compile(
     flags=re.I,
 )
 # Filenames often encode grievances as "Gr. of <tail>". When <tail> is a
-# surname, putting it in union_name mislabels a private individual as a union
-# (infra-35). Keep only tails that look like real bargaining agents.
+# surname, putting it in union_name mislabels a private individual as a union.
+# Keep only tails that look like real bargaining agents.
 _GR_OF_RE = re.compile(r"^Gr\.?\s+of\s+(?P<tail>.+)$", flags=re.I)
 _UNIONISH_RE = re.compile(
     r"\b("

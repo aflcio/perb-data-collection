@@ -3,8 +3,7 @@
 WHAT THIS FILE IS FOR
 ---------------------
 Download the "All Known State and Local Public Bargaining Units" PDF linked from
-pelrb.nm.gov, parse one row per employer×unit, then hand rows to the shared
-state-PERB ACE (GeoCensus) path.
+pelrb.nm.gov and parse one row per employer×unit.
 
 Grain: one bargaining unit under an employer (or state agency under a union in
 the state-employee section). Source PDF is periodically re-uploaded; the scrape
@@ -213,8 +212,7 @@ def _jurisdiction_city(employer_name: str) -> str:
     """Return a city only when the employer string explicitly encodes one.
 
     Counties, school districts, authorities, and universities are not cities —
-    leave those empty rather than copying the employer into ACE's city field
-    (infra-42).
+    leave those empty rather than copying the employer into the city column.
     """
     name = employer_name.strip()
     if "," in name:
@@ -302,7 +300,7 @@ def parse_units_text(
             if section == "UNIONS REPRESENTING STATE EMPLOYEES":
                 # Most headings are unions (AFSCME Council 18). The School for the
                 # Deaf block titles the employer and puts the association under
-                # the unit letter (infra-42).
+                # the unit letter.
                 if _looks_like_union(name):
                     parent_union = name
                     employer = "State of New Mexico"

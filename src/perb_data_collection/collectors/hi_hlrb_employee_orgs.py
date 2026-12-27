@@ -5,9 +5,8 @@ WHAT THIS FILE IS FOR
 HLRB hosts a short PDF roster of exclusive representatives and statewide
 bargaining units under HRS Chapter 89 (unit number, certification date, HQ
 address). Discover the current "List of Employee Organizations" PDF from the
-hlrb home page, emit one row per exclusive-representative×unit, then run
-shared state-PERB ACE (GeoCensus) using the union HQ street when present
-(statewide employer = State of Hawaii; city/state HI).
+hlrb home page and emit one row per exclusive-representative×unit, with the
+union HQ street when present (statewide employer = State of Hawaii; state HI).
 """
 
 from __future__ import annotations

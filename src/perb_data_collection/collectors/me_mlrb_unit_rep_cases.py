@@ -4,8 +4,7 @@ WHAT THIS FILE IS FOR
 ---------------------
 Enumerate the legacy Unit/Representation decision index at
 maine.gov/mlrb/decisions/rep/, fetch each case HTML title for party labels,
-map case-number prefixes into the shared canonical_case_type enum, then run
-shared state-PERB ACE (GeoCensus).
+and map case-number prefixes into the shared canonical_case_type enum.
 
 Maine is one of the few boards that also tracks voluntary recognition /
 unit-agreement notices in process docs; those case files live in this same

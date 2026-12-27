@@ -1,14 +1,13 @@
-"""NYC Office of Collective Bargaining bargaining-unit roster → Redshift (wide).
+"""NYC Office of Collective Bargaining bargaining-unit roster.
 
 WHAT THIS FILE IS FOR
 ---------------------
 Scrape the public BOC bargaining-units HTML table at ocb-nyc.org/bargaining/
-(Certification #, colloquial name, union, DCAS CBU#, titles PDF). Land raw
-registry rows in Redshift. ACE is deferred until real agency street addresses
-exist; shared perb_employer wiring is configured but not in default steps.
+(Certification #, colloquial name, union, DCAS CBU#, titles PDF). The
+roster names no employing agency or street address, so those columns stay empty.
 
 Companion leads (not this feed): Lexum/Norma decisions (CAPTCHA here), OCB
-representation docket, NYS PERB (CBA already via ecommons-cba).
+representation docket, NYS PERB.
 """
 
 from __future__ import annotations
@@ -84,7 +83,7 @@ def parse_bargaining_units_table(html: str, *, scraped_at: str) -> list[dict[str
                 "union_name": union_name,
                 "dcas_cbu_number": dcas_cbu_number,
                 "titles_pdf_url": titles_pdf_url,
-                # ACE deferred — no per-unit street employer on the roster page.
+                # The roster page names no employer or street per unit.
                 "employer_name": "",
                 "jurisdiction_city": "",
                 "jurisdiction_state": "NY",

@@ -7,9 +7,8 @@ https://ilrb.illinois.gov/decisions/bargainingcertifications.html (FY07–presen
 Each PDF is a multi-column Case No / Employer / Labor Organization table
 (State Panel `S-*` and Local Panel `L-*`).
 
-This flow discovers every FY PDF on the hub, parses one wide row per case
-(merged companion `and` case numbers), then hands rows to shared state-PERB
-ACE (GeoCensus) on employer + IL jurisdiction.
+Discover every FY PDF on the hub and parse one wide row per case (merged
+companion `and` case numbers).
 
 IELRB (education) is out of scope — separate board/site.
 pdftotext (poppler) is required.
@@ -604,7 +603,7 @@ def _labor_name_incomplete(parts: list[str]) -> bool:
 
 
 def _strip_neighbor_bleed(rows: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Remove next-case employer/union text glued onto the current row (infra-38)."""
+    """Remove next-case employer/union text glued onto the current row."""
     for i in range(len(rows) - 1):
         for field in ("employer_name", "union_name"):
             cur = rows[i].get(field) or ""

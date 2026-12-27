@@ -31,4 +31,4 @@ The collector asserts the page’s displayed total matches the parsed row count.
 - Three older documents do not publish a case number in the listing title. Those values remain
   blank instead of being inferred.
 - Some PDFs are image-only. The collector does not OCR them at ingestion time; the verified party
-  normalization is explicit, while PDF reading and citation remain CLRR curation concerns.
+  normalization is explicit, while reading and citing the PDFs is left to the consumer.

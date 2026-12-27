@@ -5,10 +5,9 @@ WHAT THIS FILE IS FOR
 labor.alaska.gov hosts a single HTML index of ALRA Decision & Order PDFs.
 Anchor text is typically the case number (e.g. 17-1708-ULP, 15-1666-RC).
 Walk that index, map RC/UC/ULP/… suffixes into the shared canonical_case_type
-enum, and land rows through shared state-PERB ACE (GeoCensus).
+enum, and write one row per decision.
 
-Addresses are not published on the index — jurisdiction is AK with city blank;
-ACE geocodes on state alone when needed.
+Addresses are not published on the index — jurisdiction is AK with city blank.
 """
 
 from __future__ import annotations

@@ -3,8 +3,7 @@
 WHAT THIS FILE IS FOR
 ---------------------
 Scrape WERC's Election Results page for Spring/Fall annual recertification PDF
-tallies, extract one row per bargaining unit, then run the shared state-PERB
-ACE (GeoCensus) path into Redshift.
+tallies and extract one row per bargaining unit.
 
 These PDFs are TALLIES, not results. WERC lists each one as "Endpoint ballots
 cast in ... recertification elections", and each is headed "VOTES CAST AS OF

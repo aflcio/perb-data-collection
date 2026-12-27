@@ -10,7 +10,7 @@ here travels with its precision (``day`` / ``month`` / ``year``) and with the
 raw text it was read from.
 
 A date outside a plausible window is not a date. Typed years like 3036 or 5003
-reach the warehouse as the newest record on file and push every real row down,
+sort as the newest record on file and push every real row down,
 so :func:`bounded` refuses anything before 1935 (the NLRA) or more than a year
 past today, and says so instead of returning a value.
 """

@@ -1,4 +1,4 @@
-"""Rhode Island RISLRB certification tables → employer ACE (GeoCensus) → Redshift (clrr)."""
+"""Rhode Island RISLRB certification tables."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def _split_employer_unit(employer_name: str) -> tuple[str, str]:
     """Move unit descriptors out of employer_name into unit_description.
 
     Listing cells often put `(Clerical)` or `(Clerks, Aides, …)` on the employer
-    column (infra-36). Keep place parentheticals like `(Lincoln)` / `(Scituate)`
+    column. Keep place parentheticals like `(Lincoln)` / `(Scituate)`
     and amendment notes on the employer string. PDF caption parse fills city and
     can refine employer/union when the listing is thin.
     """
@@ -150,8 +150,8 @@ def _clean_caption_party(value: str) -> str:
 def jurisdiction_city_from_employer(employer_name: str) -> str:
     """Return a city only when the employer string explicitly encodes one.
 
-    Do not invent cities for state / quasi-state / district / school employers
-    (infra-36 city half). Prefer ``City/Town/Village of X``, then a place
+    Do not invent cities for state / quasi-state / district / school employers.
+    Prefer ``City/Town/Village of X``, then a place
     parenthetical, then a bare municipal name with no non-place tokens.
     """
     text = re.sub(r"\s+", " ", employer_name).strip()
@@ -264,7 +264,7 @@ def _parse_certification_table(
         cert_pdf = urljoin(page_url, cert_href.group(1)) if cert_href else ""
         # Employer text lives inside the <a> (and sometimes after it). Taking only
         # post-</a> text left many cells empty, and the old fallback wrote the raw
-        # href="…" attribute into employer_name (infra-36). Never use the href as
+        # href="…" attribute into employer_name. Never use the href as
         # a display value.
         employer_raw = strip_html_text(employer_cell)
         employer_name, unit_description = _split_employer_unit(employer_raw)

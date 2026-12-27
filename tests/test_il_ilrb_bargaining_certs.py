@@ -1,4 +1,4 @@
-"""Tests for Illinois ILRB certification PDF parsing (infra-38)."""
+"""Tests for Illinois ILRB certification PDF parsing."""
 
 from __future__ import annotations
 

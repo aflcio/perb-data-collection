@@ -1,4 +1,4 @@
-"""Florida PERC certification registry → employer ACE (GeoCensus) → Redshift.
+"""Florida PERC certification registry and dossier outcomes.
 
 WHAT THIS FILE IS FOR
 ---------------------
@@ -6,7 +6,7 @@ Harvest the public "Search for PERC Certifications" results grid at
 perc.myflorida.com. Empty attribute searches are rejected, so we pull high-yield
 substring queries (Union=a, Employer=a/e), merge on certification number, fill
 gaps with CertNo= GETs, then probe a short range past the observed max for new
-IDs. Listing rows already carry employer/union for ACE.
+IDs. Listing rows already carry employer and union.
 
 A second pass then reads each row's certification dossier PDF. The grid says
 nothing about whether a certification is still in force, and about 37.8% of the
@@ -14,8 +14,8 @@ readable dossiers close with an order revoking it, so the grid alone reports
 every certification as current. The dossier pass also decides readability from
 the PDF bytes rather than from the file name.
 
-Note: this engineering host often cannot curl perc.myflorida.com; Prefect workers
-are assumed able to reach it.
+Note: perc.myflorida.com times out from some networks. A failure on one network
+does not mean the site is down.
 """
 
 from __future__ import annotations
