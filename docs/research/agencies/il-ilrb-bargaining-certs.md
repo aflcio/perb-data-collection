@@ -68,10 +68,21 @@ stacked with a literal "and" between them or when a bare case number with no
 employer and no date sits under an earlier designation. A blank line alone no
 longer merges two rows, which it used to do throughout the S-DE table.
 
-Known remaining gaps, both in the vertically centred volumes from FY25 onward,
-where a wrapped cell is printed above its case number rather than below it:
+## Bottom-aligned volumes, FY25 onward (checked 2026-12-29)
 
-- A handful of rows still take a neighbour's employer or union text when two
-  rows are printed with no blank line between them.
-- A row whose only wrapped fragment is a bare number, such as a local number
-  split off from its union name, can attach that number to the employer.
+FY25 and later print employer and labor names bottom aligned, so they wrap
+upwards from the date line and often touch the row above with no blank line.
+For those years a row ends at its date line, and case numbers share a row only
+when they share that line. One top-aligned row (FY26 S-DD-26-007) keeps the
+names printed below its date. Where one space separates employer from labor
+name, the column edge comes from the row's other lines. FY24 and earlier are top
+aligned and keep the older splitting.
+
+Known remaining gaps in these volumes:
+
+- A row whose every line has only one space between employer and labor name
+  cannot be separated and stays mixed (FY25 L-RC-25-008 and L-RC-25-006).
+- Some amendment and revocation rows, whose columns sit apart from their
+  header, still mix the two (FY27 S-AC-26-001, S-AC-27-001, S-DD-27-001).
+- A row with a mistyped case number is left out (FY25 "S-RC-25-02").
+- Wide unit descriptions can lose words to the neighbouring columns.
