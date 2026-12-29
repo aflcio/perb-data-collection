@@ -193,3 +193,82 @@ def test_no_fixture_row_has_a_date_shaped_union() -> None:
                 row["case_number"],
                 row["union_name"],
             )
+
+
+def _by_case(fiscal_year: str) -> dict[str, dict[str, str]]:
+    text = (FIXTURES / f"il_ilrb_{fiscal_year.lower()}_snippet.txt").read_text()
+    rows = parse_certs_text(text, fiscal_year=fiscal_year, pdf_url="", scraped_at="")
+    return {row["case_number"]: row for row in rows}
+
+
+def _parties(row: dict[str, str]) -> tuple[str, str]:
+    return row["employer_name"], row["union_name"]
+
+
+_AFSCME = "American Federation of State, County, and Municipal Employees"
+_MAP = "Metropolitan Alliance of Police"
+
+
+def test_fy26_rows_end_at_their_date_line() -> None:
+    rows = _by_case("FY26")
+
+    # Each of these was one row joining two certifications.
+    for first, second in (
+        ("S-RC-25-056", "L-RC-25-023"),
+        ("S-RC-25-058", "L-RC-23-009"),
+        ("S-RC-26-028", "S-RC-26-055"),
+        ("S-RC-26-029", "S-RC-26-058"),
+        ("S-RC-26-030", "L-RC-24-009"),
+    ):
+        assert first in rows and second in rows
+
+    assert _parties(rows["S-RC-26-055"]) == (
+        "Village of Pingree Grove",
+        f"{_MAP} Chapter 565",
+    )
+    assert _parties(rows["S-RC-25-060"]) == (
+        "Lake County and Lake County Board of Health (Lake County Health Department)",
+        _AFSCME,
+    )
+    assert _parties(rows["S-RD-26-006"]) == (
+        "County of Whiteside and Whiteside County Board of Health",
+        _AFSCME,
+    )
+    assert _parties(rows["S-VR-24-004"]) == (
+        "Limestone Township Road District",
+        "International Brotherhood of Teamsters, Local 627",
+    )
+
+
+def test_fy26_top_aligned_row_keeps_the_names_below_its_date() -> None:
+    rows = _by_case("FY26")
+    assert rows["S-DD-26-007"]["employer_name"] == (
+        "Chief Judge of the 10th Judicial Circuit and Circuit Clerk of Tazewell County"
+    )
+    assert rows["S-DD-26-008"]["employer_name"] == (
+        "Chief Judge of the 4th Judicial Circuit (Effingham County Probation)"
+    )
+
+
+def test_fy25_repeated_union_and_two_dates_on_one_row() -> None:
+    rows = _by_case("FY25")
+    # The next row has the same union; it is not text that bled into this one.
+    assert rows["S-RC-25-041"]["union_name"] == (
+        "Policmen's Benevolent Labor Committee and Illinois Fraternal Order of "
+        "Police Labor Council"
+    )
+    assert "S-RC-25-057" in rows
+    # "8/19/2024 nunc pro tunc 6/14/24": the date on the row's own line stands.
+    assert rows["S-RC-24-058"]["certified_date"] == "6/14/2024"
+
+
+def test_fy27_one_space_between_employer_and_union() -> None:
+    rows = _by_case("FY27")
+    assert _parties(rows["S-RC-26-088"]) == (
+        "Geneva Public Library District",
+        f"{_AFSCME}, Council 31",
+    )
+    assert _parties(rows["S-RC-27-006"]) == (
+        "Shorewood, Village of",
+        "Illinois Fraternal Order of Police Labor Council",
+    )

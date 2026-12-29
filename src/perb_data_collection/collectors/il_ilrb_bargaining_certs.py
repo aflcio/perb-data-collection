@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 import subprocess
 import tempfile
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import unquote, urljoin
@@ -65,6 +66,11 @@ _PDF_ANCHOR_RE = re.compile(
 _CASE_LINE_RE = re.compile(r"^\s*([SL]-[A-Z]{1,4}-\d{2}-\d{3})\b")
 _CASE_RE = re.compile(r"([SL]-[A-Z]{1,4}-\d{2}-\d{3})")
 _DATE_RE = re.compile(r"\b(\d{1,2}/\d{1,2}/(?:\d{2}|\d{4}))\b")
+# Row ends in bottom-aligned volumes. Looser than the two above because the
+# board prints typos ("1/22-20266", "S-RC-25-02") that still mark a row.
+_ROW_DATE_RE = re.compile(r"\b\d{1,2}/\d{1,2}[/-]\d{2,5}\b")
+_ROW_CASE_RE = re.compile(r"^\s*[SL]-[A-Z]{1,4}-\d{2}-\d")
+_FIRST_BOTTOM_ALIGNED_FY = "FY25"
 _FY_FROM_HREF_RE = re.compile(r"fy\s*[-_]?(\d{2})", flags=re.I)
 _FY_FROM_RANGE_RE = re.compile(
     r"July\s+1,\s*(?P<y1>20\d{2})\s*[-–—]\s*June\s+30,\s*(?P<y2>20\d{2})",
@@ -464,9 +470,25 @@ def _heal_split_word(left: str, right: str) -> tuple[str, str]:
     return prefix + (" " * pad), frag + tail
 
 
-def _row_cells(line: str, columns: list[tuple[str, int]]) -> list[tuple[str, str]]:
+def _row_cells(
+    line: str, columns: list[tuple[str, int]], *, union_edge: int | None = None
+) -> list[tuple[str, str]]:
     starts = [start for _role, start in columns]
     bounds = _effective_bounds(line, starts)
+    # A long employer name can sit one space from the labor column, which the
+    # gaps cannot show; the edge comes from the row's other lines.
+    if union_edge:
+        i = next(i for i, (role, _start) in enumerate(columns) if role == "union")
+        word = next(
+            (
+                at
+                for at in (union_edge + off for off in (0, -1, 1, -2, 2, -3, 3))
+                if at < len(line) and line[at - 1] == " " != line[at]
+            ),
+            None,
+        )
+        if word and (i + 1 == len(bounds) or word < bounds[i + 1]):
+            bounds[i] = word
     cells: list[tuple[str, str]] = []
     for idx, (role, _start) in enumerate(columns):
         begin = bounds[idx]
@@ -477,6 +499,23 @@ def _row_cells(line: str, columns: list[tuple[str, int]]) -> list[tuple[str, str
         cells[idx] = (cells[idx][0], left)
         cells[idx + 1] = (cells[idx + 1][0], right)
     return cells
+
+
+def _union_edge(lines: list[str], columns: list[tuple[str, int]]) -> int | None:
+    """Where this row's labor names start, if its lines agree on one position."""
+    roles = [role for role, _start in columns]
+    if "union" not in roles:
+        return None
+    nominal = columns[roles.index("union")][1]
+    edges = Counter(
+        gap.end()
+        for line in lines
+        for gap in re.finditer(r"(?:^| ) +(?=\S)", line)
+        if abs(gap.end() - nominal) <= 10
+    ).most_common(2)
+    if not edges or (len(edges) == 2 and edges[0][1] == edges[1][1]):
+        return None
+    return edges[0][0]
 
 
 def _calibrated_starts(
@@ -554,6 +593,57 @@ def _split_blocks(
         blocks.append((cases, lines[start:end]))
         i = j
     return blocks
+
+
+def _has_name_text(line: str, columns: list[tuple[str, int]]) -> bool:
+    if _is_banner(line) or _is_header_ish(line) or _SKIP_LINE.search(line):
+        return False
+    cells = dict(_row_cells(line, columns))
+    return bool(_clean(cells.get("employer", "") + " " + cells.get("union", "")))
+
+
+def _split_bottom_aligned(
+    lines: list[str], columns: list[tuple[str, int]]
+) -> list[tuple[list[str], list[str]]]:
+    """Split a table whose cells are bottom aligned: a row ends at its date line.
+
+    Employer and labor names wrap upwards from that line, so case numbers that
+    share a date line are one certification and any others are separate rows.
+    The exception is a top-aligned row (FY26 S-DD-26-007), whose names run on
+    below the date and stop short of the next one; those lines stay with it.
+    """
+
+    def _ends_row(line: str) -> bool:
+        return bool(_ROW_CASE_RE.match(line) or _ROW_DATE_RE.search(line))
+
+    blocks: list[tuple[list[str], list[str]]] = []
+    start = 0
+    has_case = False
+    for i, line in enumerate(lines):
+        if i < start:
+            continue
+        has_case = has_case or bool(_ROW_CASE_RE.match(line))
+        if not (has_case and _ROW_DATE_RE.search(line)):
+            continue
+        end = i + 1
+        tail = end
+        while (
+            tail < len(lines)
+            and not _ends_row(lines[tail])
+            and _has_name_text(lines[tail], columns)
+        ):
+            tail += 1
+        if tail == len(lines) or not _ends_row(lines[tail]):
+            end = tail
+        blocks.append(([], lines[start:end]))
+        start, has_case = end, False
+    if has_case:
+        blocks.append(([], lines[start:]))
+
+    for cases, block_lines in blocks:
+        cases.extend(m[1] for ln in block_lines if (m := _CASE_LINE_RE.match(ln)))
+    # A row whose only case number is mistyped is left out, not given to a neighbour.
+    return [block for block in blocks if block[0]]
 
 
 def _is_centered_layout(lines: list[str], columns: list[tuple[str, int]]) -> bool:
@@ -723,18 +813,23 @@ def _parse_section(
 ) -> list[dict[str, str]]:
     roles = [role for role, _start in columns]
     has_union = any(_base_role(role) == "union" for role in roles)
-    centered = _is_centered_layout(section_lines, columns)
+    bottom_aligned = fiscal_year >= _FIRST_BOTTOM_ALIGNED_FY
+    centered = not bottom_aligned and _is_centered_layout(section_lines, columns)
+    split = _split_bottom_aligned if bottom_aligned else _split_blocks
 
     rows: list[dict[str, str]] = []
     carry: dict[str, list[str]] = {}
 
-    for cases, block_lines in _split_blocks(section_lines, columns):
+    for cases, block_lines in split(section_lines, columns):
         local_columns = [
             (role, start)
             for (role, _nominal), start in zip(
                 columns, _calibrated_starts(block_lines, columns), strict=True
             )
         ]
+        union_edge = (
+            _union_edge(block_lines, local_columns) if bottom_aligned else None
+        )
         parts: dict[str, list[str]] = {
             role: list(carry.get(role, [])) for role in set(roles)
         }
@@ -753,7 +848,7 @@ def _parse_section(
             ):
                 continue
 
-            cells = dict(_row_cells(line, local_columns))
+            cells = dict(_row_cells(line, local_columns, union_edge=union_edge))
 
             def _case_bit(cell: str) -> str:
                 bit = _CASE_RE.sub("", cell)
@@ -810,7 +905,7 @@ def _parse_section(
                     continue
                 parts.setdefault(role, []).append(cell)
 
-            if date_match and not certified:
+            if date_match and (bottom_aligned or not certified):
                 certified = _normalize_date(date_match.group(1))
                 date_line_employees = " ".join(
                     cells.get(role, "")
@@ -843,7 +938,10 @@ def _parse_section(
         if emp_match:
             employees = emp_match.group(1)
 
-        head = " ".join(block_lines[:6])
+        first_case = next(
+            (i for i, ln in enumerate(block_lines) if _CASE_LINE_RE.match(ln)), 0
+        )
+        head = " ".join(block_lines[first_case : first_case + 6])
         if re.search(r"Majority\s+Interest", head, re.I) or (
             re.search(r"\bMajority\b", head, re.I)
             and re.search(r"\bInterest\b", head, re.I)
@@ -909,7 +1007,8 @@ def _parse_section(
             }
         )
 
-    return _strip_neighbor_bleed(rows)
+    # Bottom-aligned rows are cut exactly; there a repeated name is a real one.
+    return rows if bottom_aligned else _strip_neighbor_bleed(rows)
 
 
 _TABLE_BANNER_RE = re.compile(
