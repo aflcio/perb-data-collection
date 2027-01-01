@@ -5,10 +5,13 @@ against a contact's first name sliding into the union column and a wrapped
 from __future__ import annotations
 
 from perb_data_collection.collectors.nv_emrb_employer_directory import (
+    DIRECTORY_URL,
     _looks_like_bare_affiliation_fragment,
     _looks_like_contact_name,
     _scrub_union_name,
+    discover_employer_pdf_url,
     parse_employer_text,
+    scrape_employer_directory,
 )
 
 PDF_URL = "https://emrb.nv.gov/uploadedFiles/emrbnvgov/content/Local_Government_Employer_Data.pdf"
@@ -95,3 +98,44 @@ def test_looks_like_bare_affiliation_fragment_helper() -> None:
 
 def test_scrub_union_name_passthrough_for_real_union() -> None:
     assert _scrub_union_name("Teamsters Local 14", "Colin Smith") == "Teamsters Local 14"
+
+
+# The two data links on the directories page, as served 2027-01-01.
+DIRECTORY_HTML = (
+    '<a href="/uploadedFiles/emrbnvgov/content/Directories/Employee_Organizations/'
+    '2025 Government Labor and Local Government Employee Org Data.pdf">Organizations</a>'
+    '<a href="/uploadedFiles/emrbnvgov/content/Directories/Employee_Organizations/'
+    '2025 Local Government Employer Data.pdf">Employers</a>'
+)
+
+
+def test_employer_pdf_is_found_on_the_directories_page() -> None:
+    fetched: list[str] = []
+
+    def fetch_html(url: str, **_: object) -> str:
+        fetched.append(url)
+        return DIRECTORY_HTML
+
+    def fetch_pdf(url: str, **_: object) -> bytes:
+        fetched.append(url)
+        return b""
+
+    rows = scrape_employer_directory(
+        fetch_html=fetch_html,
+        fetch_pdf=fetch_pdf,
+        parse_text=lambda _: (
+            "City of Sparks    Jane  Doe  456 Oak Ave  Sparks  NV  89431  IBEW Local 1245  Unit A\n"
+        ),
+    )
+    assert fetched == [
+        DIRECTORY_URL,
+        "https://emrb.nv.gov/uploadedFiles/emrbnvgov/content/Directories/"
+        "Employee_Organizations/2025%20Local%20Government%20Employer%20Data.pdf",
+    ]
+    assert rows[0]["source_page_url"] == DIRECTORY_URL
+
+
+def test_employer_pdf_link_in_the_earlier_form_still_matches() -> None:
+    html = '<a href="/uploadedFiles/2025%20Local%20Government%20Employer%20Data.pdf">Data</a>'
+    encoded = discover_employer_pdf_url(html.replace("%20", " "))
+    assert encoded == "https://emrb.nv.gov/uploadedFiles/2025%20Local%20Government%20Employer%20Data.pdf"

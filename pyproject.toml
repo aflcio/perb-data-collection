@@ -1,6 +1,6 @@
 [project]
 name = "perb-data-collection"
-version = "0.1.1"
+version = "0.1.2"
 description = "Open-source research and collectors for U.S. state/territorial public-sector labor board (PERB) data."
 readme = "README.md"
 license = "MIT"
