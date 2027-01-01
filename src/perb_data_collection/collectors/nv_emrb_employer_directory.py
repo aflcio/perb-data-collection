@@ -4,7 +4,7 @@ WHAT THIS FILE IS FOR
 ---------------------
 EMRB publishes an annual "State Government and Local Government Data" PDF with
 employer addresses and (where known) association/union + bargaining unit.
-Discover the current PDF from the agency homepage, parse one row per
+Discover the current PDF from the agency's directories page, parse one row per
 employer×union×unit relationship, then write a wide CSV.
 
 Addresses are the win for ACE here — city/state/ZIP are explicit NV locals.
@@ -26,7 +26,10 @@ FLOW_NAME = "NV EMRB Employer Directory Flow"
 REPORT_PREFIX = "nv_emrb_employer_directory"
 AGENCY_CODE = "NV_EMRB"
 BASE_URL = "https://emrb.nv.gov"
-HOME_URL = f"{BASE_URL}/"
+# The PDF was linked from the home page until late 2026; it is now on this page only.
+DIRECTORY_URL = (
+    f"{BASE_URL}/directories/government-local-governments-and-labor-employee-organizations/"
+)
 
 WIDE_FIELDNAMES: tuple[str, ...] = (
     "row_key",
@@ -172,7 +175,7 @@ def discover_employer_pdf_url(html: str) -> str:
     match = _PDF_HREF_RE.search(html) or _PDF_HREF_FALLBACK_RE.search(html)
     if not match:
         raise RuntimeError(
-            f"No Local Government Employer Data PDF linked from {HOME_URL}"
+            f"No Local Government Employer Data PDF linked from {DIRECTORY_URL}"
         )
     return _absolute_url(match.group(1))
 
@@ -434,7 +437,7 @@ def _append_row(
             "employer_street": base.get("employer_street", ""),
             "employer_zip": base.get("employer_zip", ""),
             "source_pdf_url": pdf_url,
-            "source_page_url": HOME_URL,
+            "source_page_url": DIRECTORY_URL,
             "source_url": pdf_url,
             "scraped_at": scraped_at,
         }
@@ -450,7 +453,7 @@ def scrape_employer_directory(
     html_fetcher = fetch_html or fetch_url
     pdf_fetcher = fetch_pdf or fetch_bytes
     scraped_at = datetime.now(UTC).replace(microsecond=0).isoformat()
-    html = html_fetcher(HOME_URL, delay_seconds=delay_seconds)
+    html = html_fetcher(DIRECTORY_URL, delay_seconds=delay_seconds)
     pdf_url = discover_employer_pdf_url(html)
     pdf_bytes = pdf_fetcher(pdf_url, delay_seconds=delay_seconds)
     text = parse_text(pdf_bytes) if parse_text else _pdf_to_text(pdf_bytes)
